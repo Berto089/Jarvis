@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#01060c">
+<title>Interfaccia Assistente</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#01060c}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Interfaccia olografica: tocca il centro"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const C='#4fe3ff',A='#ffc15e',T=Math.PI*2;
+let W,H,modo=0,batteria=null;
+const nomi=['IN ATTESA','IN ASCOLTO','ELABORAZIONE','RISPOSTA'];
+const inizio=performance.now();
+function misura(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',misura);misura();
+if(navigator.getBattery)navigator.getBattery().then(b=>batteria=b);
+c.onclick=()=>{modo=(modo+1)%4;if(navigator.vibrate)navigator.vibrate(30)};
+
+function testo(s,px,py,dim,col,al){x.font=dim+'px ui-monospace,monospace';x.fillStyle=col||C;x.textAlign=al||'center';x.fillText(s,px,py)}
+function arco(cx,cy,r,a,b,sp,col,al){x.beginPath();x.arc(cx,cy,r,a,b);x.lineWidth=sp;x.strokeStyle=col||C;x.globalAlpha=al===undefined?1:al;x.stroke();x.globalAlpha=1}
+function linea(p,al){x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.strokeStyle=C;x.lineWidth=1;x.globalAlpha=al;x.stroke();x.globalAlpha=1}
+
+function disegna(ora){
+  const t=(ora-inizio)/1000, av=Math.min(1,t/2.2), v=[1,1.6,4,2][modo];
+  x.shadowBlur=0;x.fillStyle='#01060c';x.fillRect(0,0,W,H);
+  for(let i=0;i<W;i+=28)linea([[i,0],[i,H]],.05);
+  for(let j=0;j<H;j+=28)linea([[0,j],[W,j]],.05);
+  x.shadowColor=C;x.shadowBlur=8;
+
+  const m=12,l=28;
+  [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([a,b,s,u])=>linea([[a,b+u*l],[a,b],[a+s*l,b]],.9));
+  const d=new Date();
+  testo(d.toLocaleTimeString('it-IT'),W/2,48,26);
+  testo(d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase(),W/2,68,10);
+
+  const cx=W/2,cy=H*.43,R=Math.min(W*.43,H*.27)*(1-Math.pow(1-av,3));
+  if(R>5){
+    for(let i=0;i<90;i++){const a=i/90*T+t*.05,r2=R*(i%5?1.04:1.08);linea([[cx+Math.cos(a)*R,cy+Math.sin(a)*R],[cx+Math.cos(a)*r2,cy+Math.sin(a)*r2]],.6)}
+    for(let i=0;i<3;i++)arco(cx,cy,R*.93,t*.3*v+i*T/3,t*.3*v+i*T/3+1.4,3);
+    arco(cx,cy,R*.83,0,T,1,C,.35);
+    for(let i=0;i<36;i++){const a=i/36*T-t*.4*v;arco(cx,cy,R*.75,a,a+.09,R*.07,C,i%9?.35:1)}
+    arco(cx,cy,R*.64,t*v,t*v+2.2,2,A);arco(cx,cy,R*.64,t*v+3.14,t*v+4.2,2,A);
+    for(let i=0;i<30;i++)arco(cx,cy,R*.5,t*1.5*v-i*.06,t*1.5*v-i*.06+.07,R*.14,C,(30-i)/90);
+    arco(cx,cy,R*.4,0,T,2);
+    const k=1+Math.sin(t*(modo?9:2))*(modo?.12:.04);
+    const g=x.createRadialGradient(cx,cy,0,cx,cy,R*.36*k);
+    g.addColorStop(0,'rgba(220,252,255,.85)');g.addColorStop(.25,'rgba(79,227,255,.35)');g.addColorStop(1,'rgba(79,227,255,0)');
+    x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*.36*k,0,T);x.fill();
+    testo(nomi[modo],cx,cy+R*1.08+24,13,modo?A:C);
+  }
+
+  const y=H*.76,amp=[4,28,9,20][modo];
+  for(let i=0;i<48;i++){
+    const h=2+Math.abs(Math.sin(t*6+i*.7)*Math.sin(t*2.3+i*.23))*amp;
+    x.fillStyle=C;x.globalAlpha=.8;x.fillRect(W*.1+i*W*.8/48,y-h,Math.max(2,W*.8/48-3),h*2);x.globalAlpha=1;
+  }
+
+  const by=H*.86, liv=batteria?batteria.level:null;
+  [['ENERGIA',liv,liv===null?'--':Math.round(liv*100)+'%'],['RETE',navigator.onLine?1:0,navigator.onLine?'ONLINE':'OFFLINE'],['SISTEMA',av,Math.round(av*100)+'%']].forEach((q,i)=>{
+    const px=W*(.2+i*.3);
+    arco(px,by,27,0,T,4,C,.18);
+    if(q[1]!==null)arco(px,by,27,-T/4,-T/4+T*q[1],4);
+    testo(q[2],px,by+4,10);testo(q[0],px,by+45,10);
+  });
+  testo(av<1?'AVVIO SISTEMA...':'TOCCA PER CAMBIARE MODALITA',W/2,H-18,10);
+
+  x.shadowBlur=0;x.fillStyle=C;x.globalAlpha=.06;x.fillRect(0,(t*120)%H,W,3);x.globalAlpha=1;
+  requestAnimationFrame(disegna);
+}
+requestAnimationFrame(disegna);
+</script>
+</body>
+</html>
